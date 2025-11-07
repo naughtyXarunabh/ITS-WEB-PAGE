@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IT Club - Admin Panel</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+</head>
+<body class="bg-gray-900 text-white">
+    <div class="container mx-auto px-4 py-8">
+        <h1 class="text-3xl font-bold mb-8 text-center text-purple-400">IT Club Registrations</h1>
+        
+        <!-- Stats -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+            <div class="bg-purple-800 p-4 rounded-lg text-center">
+                <h3 class="text-lg font-semibold">Total Registrations</h3>
+                <p id="total-count" class="text-2xl font-bold">0</p>
+            </div>
+            <div class="bg-blue-800 p-4 rounded-lg text-center">
+                <h3 class="text-lg font-semibold">Today's Registrations</h3>
+                <p id="today-count" class="text-2xl font-bold">0</p>
+            </div>
+            <div class="bg-green-800 p-4 rounded-lg text-center">
+                <h3 class="text-lg font-semibold">This Week</h3>
+                <p id="week-count" class="text-2xl font-bold">0</p>
+            </div>
+        </div>
+
+        <!-- Export Button -->
+        <div class="mb-4">
+            <button id="export-btn" class="bg-purple-600 hover:bg-purple-700 px-4 py-2 rounded">
+                Export to CSV
+            </button>
+        </div>
+
+        <!-- Registrations Table -->
+        <div class="overflow-x-auto">
+            <table class="w-full bg-gray-800 rounded-lg overflow-hidden">
+                <thead class="bg-purple-700">
+                    <tr>
+                        <th class="px-4 py-3 text-left">Name</th>
+                        <th class="px-4 py-3 text-left">Email</th>
+                        <th class="px-4 py-3 text-left">Roll Number</th>
+                        <th class="px-4 py-3 text-left">Course/Year</th>
+                        <th class="px-4 py-3 text-left">Date</th>
+                        <th class="px-4 py-3 text-left">Message</th>
+                    </tr>
+                </thead>
+                <tbody id="registrations-table">
+                    <tr>
+                        <td colspan="6" class="px-4 py-8 text-center text-gray-400">
+                            Loading registrations...
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        // Firebase Configuration - REPLACE WITH YOUR ACTUAL CONFIG
+        // Get these values from your Firebase project settings
+        const firebaseConfig = {
+            apiKey: "your-api-key-here", // Replace with actual API key
+            authDomain: "your-project.firebaseapp.com", // Replace with actual domain
+            databaseURL: "https://your-project-default-rtdb.firebaseio.com/", // Replace with actual URL
+            projectId: "your-project-id", // Replace with actual project ID
+            storageBucket: "your-project.appspot.com", // Replace with actual storage bucket
+            messagingSenderId: "123456789", // Replace with actual sender ID
+            appId: "your-app-id" // Replace with actual app ID
+        };
+
+        // Initialize Firebase
+        firebase.initializeApp(firebaseConfig);
+        const database = firebase.database();
+
+        let allRegistrations = [];
+
+        // Load registrations
+        function loadRegistrations() {
+            database.ref('registrations').on('value', (snapshot) => {
+                const data = snapshot.val();
+                allRegistrations = [];
+                
+                if (data) {
+                    Object.keys(data).forEach(key => {
+                        allRegistrations.push({
+                            id: key,
+                            ...data[key]
+                        });
+                    });
+                }
+                
+                displayRegistrations();
+                updateStats();
+            });
+        }
+
+        // Display registrations in table
+        function displayRegistrations() {
+            const tbody = document.getElementById('registrations-table');
+            
+            if (allRegistrations.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="6" class="px-4 py-8 text-center text-gray-400">
+                            No registrations yet
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            tbody.innerHTML = allRegistrations
+                .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))
+                .map(reg => `
+                    <tr class="border-b border-gray-700 hover:bg-gray-700">
+                        <td class="px-4 py-3">${reg.fullName}</td>
+                        <td class="px-4 py-3">${reg.email}</td>
+                        <td class="px-4 py-3">${reg.rollNumber}</td>
+                        <td class="px-4 py-3">${reg.courseYear}</td>
+                        <td class="px-4 py-3">${reg.registrationDate}</td>
+                        <td class="px-4 py-3">${reg.message || '-'}</td>
+                    </tr>
+                `).join('');
+        }
+
+        // Update statistics
+        function updateStats() {
+            const today = new Date().toLocaleDateString('en-IN');
+            const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+
+            const todayCount = allRegistrations.filter(reg => 
+                reg.registrationDate === today
+            ).length;
+
+            const weekCount = allRegistrations.filter(reg => 
+                new Date(reg.timestamp) >= weekAgo
+            ).length;
+
+            document.getElementById('total-count').textContent = allRegistrations.length;
+            document.getElementById('today-count').textContent = todayCount;
+            document.getElementById('week-count').textContent = weekCount;
+        }
+
+        // Export to CSV
+        function exportToCSV() {
+            const headers = ['Name', 'Email', 'Roll Number', 'Course/Year', 'Registration Date', 'Message'];
+            const csvContent = [
+                headers.join(','),
+                ...allRegistrations.map(reg => [
+                    reg.fullName,
+                    reg.email,
+                    reg.rollNumber,
+                    reg.courseYear,
+                    reg.registrationDate,
+                    reg.message || ''
+                ].map(field => `"${field}"`).join(','))
+            ].join('\n');
+
+            const blob = new Blob([csvContent], { type: 'text/csv' });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `it-club-registrations-${new Date().toISOString().split('T')[0]}.csv`;
+            a.click();
+            window.URL.revokeObjectURL(url);
+        }
+
+        // Event listeners
+        document.getElementById('export-btn').addEventListener('click', exportToCSV);
+
+        // Load data on page load
+        loadRegistrations();
+    </script>
+</body>
+</html>

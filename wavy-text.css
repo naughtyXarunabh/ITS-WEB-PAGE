@@ -1,0 +1,21 @@
+.wavy-block {
+    position: relative;
+    padding: 50px 0;
+    overflow: hidden;
+}
+
+.wavy-item {
+    display: block;
+    font-size: 3rem;
+    font-weight: bold;
+    color: #fff;
+    margin: 10px 0;
+    transition: transform 0.3s ease;
+    will-change: transform;
+}
+
+@media (max-width: 768px) {
+    .wavy-item {
+        font-size: 2rem;
+    }
+}
